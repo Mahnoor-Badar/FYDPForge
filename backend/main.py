@@ -179,6 +179,21 @@ def submit_answer(session_id: int, submission: AnswerSubmit):
             status_code=400,
             detail="This defence session is not active"
         )
+        # Prevent duplicate answer submissions
+    normalized_question = submission.question.strip().casefold()
+    normalized_answer = submission.answer.strip().casefold()
+
+    for existing_answer in session["answers"]:
+        if (
+            existing_answer["question"].strip().casefold()
+            == normalized_question
+            and existing_answer["student_answer"].strip().casefold()
+            == normalized_answer
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="This answer has already been submitted for this question."
+            )
 
     answer_id = len(session["answers"]) + 1
 
