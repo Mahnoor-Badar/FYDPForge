@@ -1,0 +1,14 @@
+google-genai
+python-dotenv
+pydantic
+fastapi
+uvicorn
+
+
+| No. | Package Name | Version | Purpose |
+|---  |---           |---      |---      |
+| 1   | google-genai | 3.12.0  | Connects Python with Google's Gemini API. |
+| 2   | python-dotenv| 1.2.4   | Loads API keys from the `.env` file. |
+| 3   | pydantic     | 2.14.4  | Validates input and output data. |
+| 4   | fastapi      | 0.168.3 | Provides backend API integration. |
+| 5   | uvicorn      | 0.58.0  | Runs the FastAPI server. |
