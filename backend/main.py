@@ -40,13 +40,14 @@ session_counter = max(sessions.keys(), default=0) + 1
 # PROJECT MODELS
 
 class ProjectCreate(BaseModel):
-    title: str
-    degree: str
-    domain: str
-    description: str
-    technologies: list[str]
-    objectives: list[str]
-    modules: list[str]
+    title: str = Field(min_length=3, max_length=150)
+    degree: str = Field(min_length=2)
+    domain: str = Field(min_length=2)
+    description: str = Field(min_length=20)
+
+    technologies: list[str] = Field(min_length=1)
+    objectives: list[str] = Field(min_length=1)
+    modules: list[str] = Field(min_length=1)
 
 
 # DEFENCE SESSION MODELS
@@ -57,8 +58,8 @@ class SessionCreate(BaseModel):
 
 
 class AnswerSubmit(BaseModel):
-    question: str
-    answer: str = Field(min_length=1)
+    question: str = Field(min_length=3)
+    answer: str = Field(min_length=5)
 
 
 # HOME API
