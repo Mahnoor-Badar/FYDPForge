@@ -8,6 +8,10 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 from fastapi.responses import FileResponse
 import os
+from ai_module.project_analysis import analyze_project
+from ai_module.question_generation import generate_questions
+from ai_module.model_answers import generate_model_answers
+from ai_module.answer_evaluation import evaluate_answer
 
 app = FastAPI(
     title="FYDPForge API",
@@ -60,6 +64,30 @@ class SessionCreate(BaseModel):
 class AnswerSubmit(BaseModel):
     question: str = Field(min_length=3)
     answer: str = Field(min_length=5)
+    # AI REQUEST MODELS
+
+class AIProjectRequest(BaseModel):
+    project_id: int
+
+
+class AIQuestionRequest(BaseModel):
+    project_id: int
+    total_questions: int = Field(default=12, ge=1, le=30)
+
+
+class AIModelAnswerRequest(BaseModel):
+    project_id: int
+    questions: list[dict]
+
+
+class AIEvaluationRequest(BaseModel):
+    project_id: int
+    question: str = Field(min_length=3)
+    student_answer: str = Field(min_length=5)
+    total_marks: int = Field(default=10, ge=1, le=100)
+
+class SessionAIEvaluationRequest(BaseModel):
+    total_marks: int = Field(default=10, ge=1, le=100)
 
 
 # HOME API
@@ -625,3 +653,366 @@ def get_project_sessions(project_id: int):
         "total_sessions": len(project_sessions),
         "sessions": project_sessions
     }
+# AI PROJECT ANALYSIS API
+
+@app.post("/ai/analyze-project")
+def ai_analyze_project(request: AIProjectRequest):
+
+    if request.project_id not in projects:
+        raise HTTPException(
+            status_code=404,
+            detail="Project not found"
+        )
+
+    project_data = projects[request.project_id]
+
+    try:
+        analysis = analyze_project(project_data)
+
+        projects[request.project_id]["ai_analysis"] = analysis
+        save_data("projects", projects)
+
+        return {
+            "message": "AI project analysis completed successfully",
+            "project_id": request.project_id,
+            "analysis": analysis
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"AI analysis failed: {str(e)}"
+        )
+    # AI VIVA QUESTION GENERATION API
+
+@app.post("/ai/generate-questions")
+def ai_generate_questions(request: AIQuestionRequest):
+
+    if request.project_id not in projects:
+        raise HTTPException(
+            status_code=404,
+            detail="Project not found"
+        )
+
+    project_data = projects[request.project_id]
+
+    try:
+        result = generate_questions(
+            project_data,
+            total_questions=request.total_questions
+        )
+
+        projects[request.project_id]["ai_questions"] = result
+        save_data("projects", projects)
+
+        return {
+            "message": "Viva questions generated successfully",
+            "project_id": request.project_id,
+            "result": result
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Question generation failed: {str(e)}"
+        )
+    # AI MODEL ANSWERS API
+
+@app.post("/ai/generate-model-answers")
+def ai_generate_model_answers(request: AIModelAnswerRequest):
+
+    if request.project_id not in projects:
+        raise HTTPException(
+            status_code=404,
+            detail="Project not found"
+        )
+
+    project_data = projects[request.project_id]
+
+    if not request.questions:
+        raise HTTPException(
+            status_code=400,
+            detail="Questions list cannot be empty"
+        )
+
+    try:
+        result = generate_model_answers(
+            project_data,
+            request.questions
+        )
+
+        projects[request.project_id]["model_answers"] = result
+        save_data("projects", projects)
+
+        return {
+            "message": "Model answers generated successfully",
+            "project_id": request.project_id,
+            "result": result
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Model answer generation failed: {str(e)}"
+        )
+    # AI ANSWER EVALUATION API
+
+@app.post("/ai/evaluate-answer")
+def ai_evaluate_answer(request: AIEvaluationRequest):
+
+    if request.project_id not in projects:
+        raise HTTPException(
+            status_code=404,
+            detail="Project not found"
+        )
+
+    project_data = projects[request.project_id]
+
+    try:
+        result = evaluate_answer(
+            project_data,
+            request.question,
+            request.student_answer,
+            total_marks=request.total_marks
+        )
+
+        return {
+            "message": "AI answer evaluation completed successfully",
+            "project_id": request.project_id,
+            "evaluation": result
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"AI answer evaluation failed: {str(e)}"
+        )
+    # SESSION-BASED AI ANSWER EVALUATION
+
+@app.post("/sessions/{session_id}/answers/{answer_id}/ai-evaluate")
+def evaluate_session_answer(
+    session_id: int,
+    answer_id: int,
+    request: SessionAIEvaluationRequest
+):
+
+    if session_id not in sessions:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    session = sessions[session_id]
+
+    answer = next(
+        (a for a in session["answers"] if a["answer_id"] == answer_id),
+        None
+    )
+
+    if answer is None:
+        raise HTTPException(status_code=404, detail="Answer not found")
+
+    project_data = projects[session["project_id"]]
+
+    try:
+        result = evaluate_answer(
+            project_data,
+            answer["question"],
+            answer["student_answer"],
+            total_marks=request.total_marks
+        )
+
+        answer["ai_evaluation"] = result
+        answer["evaluation_status"] = "completed"
+
+        save_data("sessions", sessions)
+
+        return {
+            "message": "Session answer evaluated successfully",
+            "session_id": session_id,
+            "answer_id": answer_id,
+            "evaluation": result
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Session evaluation failed: {str(e)}"
+        )
+    # AI READINESS REPORT
+
+@app.get("/sessions/{session_id}/ai-readiness-report")
+def get_ai_readiness_report(session_id: int):
+
+    if session_id not in sessions:
+        raise HTTPException(
+            status_code=404,
+            detail="Session not found"
+        )
+
+    session = sessions[session_id]
+
+    evaluated_answers = [
+        answer for answer in session["answers"]
+        if answer.get("ai_evaluation")
+    ]
+
+    if not evaluated_answers:
+        raise HTTPException(
+            status_code=400,
+            detail="No AI-evaluated answers found for this session"
+        )
+
+    total_marks = sum(
+        answer["ai_evaluation"]["total_marks"]
+        for answer in evaluated_answers
+    )
+
+    obtained_marks = sum(
+        answer["ai_evaluation"]["obtained_marks"]
+        for answer in evaluated_answers
+    )
+
+    percentage = round(
+        (obtained_marks / total_marks) * 100, 2
+    ) if total_marks else 0
+
+    all_missing_points = []
+    all_suggestions = []
+
+    for answer in evaluated_answers:
+        evaluation = answer["ai_evaluation"]
+
+        all_missing_points.extend(
+            evaluation.get("missing_points", [])
+        )
+
+        all_suggestions.extend(
+            evaluation.get("improvement_suggestions", [])
+        )
+
+    return {
+        "session_id": session_id,
+        "project_id": session["project_id"],
+        "project_title": session["project_title"],
+        "total_evaluated_answers": len(evaluated_answers),
+        "total_marks": total_marks,
+        "obtained_marks": obtained_marks,
+        "overall_percentage": percentage,
+        "readiness": (
+            "Ready" if percentage >= 75
+            else "Needs Improvement"
+        ),
+        "weaknesses": all_missing_points,
+        "improvement_suggestions": all_suggestions
+    }
+# DOWNLOAD AI READINESS REPORT AS PDF
+
+@app.get("/sessions/{session_id}/ai-readiness-report/pdf")
+def download_ai_readiness_pdf(session_id: int):
+
+    if session_id not in sessions:
+        raise HTTPException(
+            status_code=404,
+            detail="Session not found"
+        )
+
+    session = sessions[session_id]
+
+    evaluated_answers = [
+        answer for answer in session["answers"]
+        if answer.get("ai_evaluation")
+    ]
+
+    if not evaluated_answers:
+        raise HTTPException(
+            status_code=400,
+            detail="No AI evaluations found"
+        )
+
+    total_marks = sum(
+        a["ai_evaluation"].get("total_marks", 0)
+        for a in evaluated_answers
+    )
+
+    obtained_marks = sum(
+        a["ai_evaluation"].get("obtained_marks", 0)
+        for a in evaluated_answers
+    )
+
+    percentage = round(
+        obtained_marks / total_marks * 100, 2
+    ) if total_marks else 0
+
+    os.makedirs("reports", exist_ok=True)
+
+    file_path = f"reports/ai_readiness_{session_id}.pdf"
+
+    pdf = canvas.Canvas(file_path, pagesize=A4)
+
+    width, height = A4
+    y = height - 50
+
+    def write_line(text, font="Helvetica", size=11):
+        nonlocal y
+
+        pdf.setFont(font, size)
+
+        lines = pdf.beginText(50, y)
+        lines.setLeading(16)
+
+        from reportlab.lib.utils import simpleSplit
+
+        wrapped = simpleSplit(str(text), font, size, width - 100)
+
+        for line in wrapped:
+            if y < 60:
+                pdf.drawText(lines)
+                pdf.showPage()
+                y = height - 50
+                lines = pdf.beginText(50, y)
+                lines.setLeading(16)
+                pdf.setFont(font, size)
+
+            lines.textLine(line)
+            y -= 16
+
+        pdf.drawText(lines)
+
+    write_line("FYDPForge AI Readiness Report", "Helvetica-Bold", 18)
+    y -= 20
+
+    write_line(f"Project: {session['project_title']}")
+    write_line(f"Session ID: {session_id}")
+    write_line(f"Evaluated Answers: {len(evaluated_answers)}")
+    write_line(f"Obtained Marks: {obtained_marks}/{total_marks}")
+    write_line(f"Overall Percentage: {percentage}%")
+    write_line(
+        f"Readiness: {'Ready' if percentage >= 75 else 'Needs Improvement'}",
+        "Helvetica-Bold", 12
+    )
+
+    y -= 20
+    write_line("ANSWER EVALUATIONS", "Helvetica-Bold", 14)
+
+    for index, answer in enumerate(evaluated_answers, start=1):
+
+        evaluation = answer["ai_evaluation"]
+
+        y -= 15
+        write_line(f"Question {index}: {answer['question']}", "Helvetica-Bold")
+        write_line(
+            f"Marks: {evaluation.get('obtained_marks', 0)}/"
+            f"{evaluation.get('total_marks', 0)}"
+        )
+
+        for point in evaluation.get("missing_points", []):
+            write_line(f"Missing point: {point}")
+
+        for suggestion in evaluation.get("improvement_suggestions", []):
+            write_line(f"Suggestion: {suggestion}")
+
+    pdf.save()
+
+    return FileResponse(
+        file_path,
+        media_type="application/pdf",
+        filename=f"FYDPForge_AI_Report_{session_id}.pdf"
+    )
