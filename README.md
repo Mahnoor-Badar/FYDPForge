@@ -85,18 +85,6 @@ FYDPForge addresses these with document-grounded Generative AI, multi-domain pro
 9. Weak areas are identified.
 10. Receive your final **Viva Readiness Report**.
 
-### Application Workflow
-
-<!--
-  PASTE YOUR WORKFLOW DIAGRAM SCREENSHOT BELOW.
-  Replace the placeholder path with your image, e.g. docs/images/workflow.png
--->
-
-![Application Workflow Diagram](docs/images/workflow-diagram.png)
-
-> _Placeholder: Application Workflow (Mermaid flowchart screenshot)_
-
----
 
 ## System Architecture
 
