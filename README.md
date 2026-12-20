@@ -8,7 +8,7 @@ FYDPForge is a Generative AI platform that helps undergraduate computing student
 
 **Status:** MVP / Hackathon Project &nbsp;|&nbsp; **Version:** 1.0
 
-**Live Demo:** _add Streamlit Community Cloud link here_
+**Live Demo:** https://fydpforge.streamlit.app/
 
 ---
 
@@ -187,46 +187,6 @@ The app will open at `http://localhost:8501`.
 4. Deploy and test the live app.
 
 The MVP needs no separate database or backend hosting.
-
----
-
-## Project Structure
-
-> _Suggested layout. Adjust to match your actual repository._
-
-```
-FYDPForge/ 
-│ 
-├── app.py 
-├── requirements.txt 
-├── README.md 
-│ 
-├── pages/ 
-│   ├── dashboard.py 
-│   ├── upload_document.py 
-│   ├── project_analysis.py 
-│   ├── viva_preparation.py 
-│   ├── mock_viva.py 
-│   └── performance_report.py 
-│ 
-├── modules/ 
-│   ├── document_processor.py 
-│   ├── project_analyzer.py 
-│   ├── domain_classifier.py 
-│   ├── question_generator.py 
-│   ├── answer_evaluator.py 
-│   ├── mock_viva_engine.py 
-│   └── report_generator.py 
-│ 
-├── prompts/ 
-│   ├── project_analysis.py 
-│   ├── domain_classification.py 
-│   ├── question_generation.py 
-│   ├── answer_evaluation.py 
-│   └── mock_viva.py 
-│ 
-└── .gitignore
-```
 
 ---
 
