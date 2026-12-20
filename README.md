@@ -130,7 +130,7 @@ A single project can belong to **multiple domains**. They are identified from th
 | **Streamlit** | Frontend and web interface |
 | **Python** | Application logic and backend processing |
 | **Gemini API** | Project analysis, domain classification, question generation, model answers, evaluation |
-| **PyMuPDF** | PDF text extraction and page references |
+| **PyPDF** | PDF text extraction and page references |
 | **Git / GitHub** | Version control and collaboration |
 | **Streamlit Community Cloud** | Hosting and deployment |
 | **Streamlit Secrets** | Secure API key management |
