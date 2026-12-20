@@ -7,10 +7,6 @@ def apply_theme():
     st.markdown("""
     <style>
 
-    /* =====================================
-       GLOBAL APPLICATION THEME
-    ===================================== */
-
     :root {
         --primary-color: #8B5CF6;
         --background-color: #101426;
@@ -18,6 +14,7 @@ def apply_theme():
         --text-color: #F8FAFC;
     }
 
+    /* MAIN APPLICATION */
     .stApp,
     [data-testid="stAppViewContainer"],
     [data-testid="stMain"] {
@@ -25,31 +22,74 @@ def apply_theme():
         color: #F8FAFC !important;
     }
 
-    /* =====================================
-       SIDEBAR
-    ===================================== */
-
+    /* SIDEBAR BACKGROUND */
     [data-testid="stSidebar"] {
-        background-color: #171F35 !important;
+        background: linear-gradient(
+            180deg,
+            #171F35 0%,
+            #202A43 100%
+        ) !important;
+        border-right: 1px solid #34415F !important;
+    }
+
+    [data-testid="stSidebar"] > div:first-child {
+        padding-top: 1.5rem;
+    }
+
+    /* SIDEBAR NAVIGATION */
+    [data-testid="stSidebarNav"] {
+        padding: 12px 10px !important;
+    }
+
+    [data-testid="stSidebarNav"] ul {
+        gap: 7px !important;
+    }
+
+    [data-testid="stSidebarNavLink"] {
+        background: transparent !important;
+        border-radius: 11px !important;
+        padding: 12px 14px !important;
+        margin: 3px 0 !important;
+        border: 1px solid transparent !important;
+        transition: all 0.2s ease !important;
+    }
+
+    [data-testid="stSidebarNavLink"]:hover {
+        background: #34415F !important;
+        border: 1px solid #526487 !important;
+        transform: translateX(3px);
+    }
+
+    [data-testid="stSidebarNavLink"][aria-current="page"] {
+        background: linear-gradient(
+            100deg,
+            #704BC4,
+            #245B80
+        ) !important;
+        border: 1px solid #8B5CF6 !important;
+        box-shadow: 0 4px 12px rgba(139, 92, 246, 0.2);
+    }
+
+    [data-testid="stSidebarNavLink"] span {
+        color: #F8FAFC !important;
+        font-size: 14px !important;
+        font-weight: 600 !important;
     }
 
     [data-testid="stSidebar"] p,
-    [data-testid="stSidebar"] label,
-    [data-testid="stSidebar"] span {
-        color: #F8FAFC;
+    [data-testid="stSidebar"] label {
+        color: #F8FAFC !important;
+        font-size: 14px !important;
     }
 
-    /* =====================================
-       HEADINGS AND TEXT
-    ===================================== */
-
+    /* HEADINGS AND TEXT */
     h1, h2, h3, h4, h5, h6 {
         color: #A78BFA !important;
     }
 
     [data-testid="stMarkdownContainer"] p,
     [data-testid="stMarkdownContainer"] li {
-        color: #F8FAFC;
+        color: #F8FAFC !important;
     }
 
     label {
@@ -60,10 +100,7 @@ def apply_theme():
         color: #A7B0C4 !important;
     }
 
-    /* =====================================
-       CARDS AND METRICS
-    ===================================== */
-
+    /* CARDS AND METRICS */
     [data-testid="stMetric"],
     div[data-testid="stVerticalBlockBorderWrapper"] {
         background: linear-gradient(
@@ -71,11 +108,9 @@ def apply_theme():
             #2B3858,
             #25324F
         ) !important;
-
         border: 1px solid #34415F !important;
         border-radius: 14px !important;
         padding: 18px;
-
         box-shadow: 0 8px 22px rgba(0, 0, 0, 0.25);
     }
 
@@ -85,10 +120,7 @@ def apply_theme():
         color: #F8FAFC !important;
     }
 
-    /* =====================================
-       BUTTONS
-    ===================================== */
-
+    /* BUTTONS */
     .stButton > button,
     .stDownloadButton > button {
         background: linear-gradient(
@@ -96,7 +128,6 @@ def apply_theme():
             #8B5CF6,
             #22D3EE
         ) !important;
-
         color: #FFFFFF !important;
         border: none !important;
         border-radius: 10px !important;
@@ -116,10 +147,7 @@ def apply_theme():
         transform: translateY(-2px);
     }
 
-    /* =====================================
-       TEXT INPUTS
-    ===================================== */
-
+    /* TEXT INPUTS */
     .stTextInput input,
     .stTextArea textarea,
     [data-baseweb="input"] input,
@@ -137,102 +165,62 @@ def apply_theme():
         -webkit-text-fill-color: #A7B0C4 !important;
     }
 
-    /* =====================================
-       SELECT BOXES AND MULTISELECT
-    ===================================== */
+    /* SELECT BOXES AND MULTISELECT */
+    .stSelectbox [data-baseweb="select"],
+    .stMultiSelect [data-baseweb="select"] {
+        background-color: #263552 !important;
+        border: 1px solid #526487 !important;
+        border-radius: 10px !important;
+    }
 
-/* =====================================
-   SELECT BOXES AND MULTISELECT
-===================================== */
+    .stSelectbox [data-baseweb="select"] *,
+    .stMultiSelect [data-baseweb="select"] * {
+        color: #F8FAFC !important;
+    }
 
-/* Closed dropdown */
-.stSelectbox [data-baseweb="select"],
-.stMultiSelect [data-baseweb="select"] {
-    background-color: #263552 !important;
-    border: 1px solid #526487 !important;
-    border-radius: 10px !important;
-}
+    [data-baseweb="popover"],
+    [data-baseweb="menu"],
+    [role="listbox"] {
+        background-color: #202A43 !important;
+        border: 1px solid #526487 !important;
+    }
 
-/* Selected value */
-.stSelectbox [data-baseweb="select"] *,
-.stMultiSelect [data-baseweb="select"] * {
-    color: #F8FAFC !important;
-}
+    [role="option"] {
+        background-color: #202A43 !important;
+        color: #F8FAFC !important;
+    }
 
-/* Dropdown popup background */
-[data-baseweb="popover"],
-[data-baseweb="menu"],
-[role="listbox"] {
-    background-color: #202A43 !important;
-    border: 1px solid #526487 !important;
-}
+    [role="option"]:hover,
+    [aria-selected="true"] {
+        background-color: #34415F !important;
+        color: #FFFFFF !important;
+    }
 
-/* Individual dropdown options */
-[role="option"] {
-    background-color: #202A43 !important;
-    color: #F8FAFC !important;
-}
+    [data-baseweb="popover"] input {
+        background-color: #263552 !important;
+        color: #F8FAFC !important;
+        -webkit-text-fill-color: #F8FAFC !important;
+    }
 
-/* Text inside dropdown options */
-[role="option"] *,
-[data-baseweb="menu"] * {
-    color: #F8FAFC !important;
-}
+    /* ALERTS */
+    [data-testid="stAlert"] {
+        background: #202A43 !important;
+        border: 1px solid #526487 !important;
+        border-radius: 12px !important;
+        color: #F8FAFC !important;
+    }
 
-/* Hover effect */
-[role="option"]:hover {
-    background-color: #34415F !important;
-    color: #FFFFFF !important;
-}
+    [data-testid="stAlert"] > div {
+        background: transparent !important;
+    }
 
-/* Selected option */
-[aria-selected="true"] {
-    background-color: #34415F !important;
-    color: #FFFFFF !important;
-}
+    [data-testid="stAlert"] p,
+    [data-testid="stAlert"] span {
+        color: #F8FAFC !important;
+        -webkit-text-fill-color: #F8FAFC !important;
+    }
 
-/* Dropdown search field */
-[data-baseweb="popover"] input {
-    background-color: #263552 !important;
-    color: #F8FAFC !important;
-    -webkit-text-fill-color: #F8FAFC !important;
-}
-
-/* Dropdown placeholder */
-[data-baseweb="popover"] input::placeholder {
-    color: #A7B0C4 !important;
-    -webkit-text-fill-color: #A7B0C4 !important;
-}
-
-
-   /* =====================================
-   ALERTS - INFO, SUCCESS, WARNING, ERROR
-===================================== */
-
-[data-testid="stAlert"] {
-    background: #202A43 !important;
-    background-color: #202A43 !important;
-    border: 1px solid #526487 !important;
-    border-radius: 12px !important;
-    color: #F8FAFC !important;
-}
-
-/* Remove unwanted light backgrounds inside alerts */
-[data-testid="stAlert"] > div {
-    background: transparent !important;
-}
-
-/* Alert text */
-[data-testid="stAlert"] p,
-[data-testid="stAlert"] span {
-    color: #F8FAFC !important;
-    -webkit-text-fill-color: #F8FAFC !important;
-}
-
-    /* =====================================
-       EXPANDERS
-    ===================================== */
-
+    /* EXPANDERS */
     [data-testid="stExpander"] {
         background-color: #263552 !important;
         border: 1px solid #526487 !important;
@@ -243,10 +231,7 @@ def apply_theme():
         color: #F8FAFC !important;
     }
 
-    /* =====================================
-       PROGRESS BAR
-    ===================================== */
-
+    /* PROGRESS BAR */
     [data-testid="stProgress"] {
         background-color: #263552 !important;
         border-radius: 10px !important;
@@ -256,37 +241,25 @@ def apply_theme():
         background-color: #8B5CF6 !important;
     }
 
-    /* =====================================
-       DIVIDERS
-    ===================================== */
-
+    /* DIVIDERS */
     hr {
         border-color: #34415F !important;
         opacity: 0.8;
     }
 
-    /* =====================================
-       CHECKBOXES AND RADIO BUTTONS
-    ===================================== */
-
+    /* CHECKBOXES AND RADIO */
     [data-testid="stCheckbox"] label,
     [data-testid="stRadio"] label {
         color: #F8FAFC !important;
     }
 
-    /* =====================================
-       DATAFRAMES AND TABLES
-    ===================================== */
-
+    /* TABLES */
     [data-testid="stDataFrame"],
     [data-testid="stTable"] {
         color: #F8FAFC !important;
     }
 
-    /* =====================================
-       FILE UPLOADER
-    ===================================== */
-
+    /* FILE UPLOADER */
     [data-testid="stFileUploader"] {
         background-color: #202A43 !important;
         border: 1px dashed #526487 !important;

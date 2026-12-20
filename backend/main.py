@@ -1,17 +1,22 @@
 
 from fastapi import FastAPI, HTTPException, UploadFile, File
-import fitz
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from typing import Literal
+
+import fitz
+import os
+
 from storage import initialize_database, save_data, load_data
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
-from fastapi.responses import FileResponse
-import os
+from reportlab.lib.utils import simpleSplit
+
 from ai_module.project_analysis import analyze_project
 from ai_module.question_generation import generate_questions
 from ai_module.model_answers import generate_model_answers
 from ai_module.answer_evaluation import evaluate_answer
+
 
 app = FastAPI(
     title="FYDPForge API",
@@ -19,11 +24,11 @@ app = FastAPI(
     version="1.0.0"
 )
 
+
 # DATABASE INITIALIZATION
 
 initialize_database()
 
-# Load saved data
 projects = {
     int(k): v for k, v in load_data("projects", {}).items()
 }
@@ -36,25 +41,21 @@ evaluations = {
     int(k): v for k, v in load_data("evaluations", {}).items()
 }
 
-# Continue IDs from previously saved records
 project_counter = max(projects.keys(), default=0) + 1
 session_counter = max(sessions.keys(), default=0) + 1
 
 
-# PROJECT MODELS
+# REQUEST MODELS
 
 class ProjectCreate(BaseModel):
     title: str = Field(min_length=3, max_length=150)
     degree: str = Field(min_length=2)
     domain: str = Field(min_length=2)
     description: str = Field(min_length=20)
-
     technologies: list[str] = Field(min_length=1)
     objectives: list[str] = Field(min_length=1)
     modules: list[str] = Field(min_length=1)
 
-
-# DEFENCE SESSION MODELS
 
 class SessionCreate(BaseModel):
     project_id: int
@@ -63,8 +64,8 @@ class SessionCreate(BaseModel):
 
 class AnswerSubmit(BaseModel):
     question: str = Field(min_length=3)
-    answer: str = Field(min_length=5)
-    # AI REQUEST MODELS
+    answer: str = Field(min_length=1)
+
 
 class AIProjectRequest(BaseModel):
     project_id: int
@@ -72,7 +73,7 @@ class AIProjectRequest(BaseModel):
 
 class AIQuestionRequest(BaseModel):
     project_id: int
-    total_questions: int = Field(default=12, ge=1, le=30)
+    total_questions: int = Field(default=10, ge=1, le=30)
 
 
 class AIModelAnswerRequest(BaseModel):
@@ -83,14 +84,24 @@ class AIModelAnswerRequest(BaseModel):
 class AIEvaluationRequest(BaseModel):
     project_id: int
     question: str = Field(min_length=3)
-    student_answer: str = Field(min_length=5)
+    student_answer: str = Field(min_length=1)
     total_marks: int = Field(default=10, ge=1, le=100)
+
 
 class SessionAIEvaluationRequest(BaseModel):
     total_marks: int = Field(default=10, ge=1, le=100)
 
 
-# HOME API
+class EvaluationCreate(BaseModel):
+    technical_correctness: int = Field(ge=0, le=100)
+    conceptual_understanding: int = Field(ge=0, le=100)
+    explanation_quality: int = Field(ge=0, le=100)
+    strengths: list[str]
+    weaknesses: list[str]
+    suggestions: list[str]
+
+
+# HOME
 
 @app.get("/")
 def home():
@@ -99,8 +110,6 @@ def home():
         "status": "Running successfully"
     }
 
-
-# HEALTH API
 
 @app.get("/health")
 def health_check():
@@ -134,9 +143,8 @@ def get_projects():
     }
 
 
-# MOCK DEFENCE SESSION APIs
+# MOCK VIVA SESSION APIs
 
-# Start a defence session
 @app.post("/sessions")
 def start_session(session: SessionCreate):
     global session_counter
@@ -158,6 +166,7 @@ def start_session(session: SessionCreate):
         "status": "active",
         "answers": []
     }
+
     save_data("sessions", sessions)
 
     return {
@@ -166,7 +175,6 @@ def start_session(session: SessionCreate):
     }
 
 
-# Get all defence sessions
 @app.get("/sessions")
 def get_sessions():
     return {
@@ -175,7 +183,6 @@ def get_sessions():
     }
 
 
-# Get a specific defence session
 @app.get("/sessions/{session_id}")
 def get_session(session_id: int):
 
@@ -185,12 +192,11 @@ def get_session(session_id: int):
             detail="Defence session not found"
         )
 
-    return {
-        "session": sessions[session_id]
-    }
+    return {"session": sessions[session_id]}
 
 
-# Submit student answer
+# SUBMIT ANSWER - DUPLICATE FIX
+
 @app.post("/sessions/{session_id}/answers")
 def submit_answer(session_id: int, submission: AnswerSubmit):
 
@@ -207,28 +213,42 @@ def submit_answer(session_id: int, submission: AnswerSubmit):
             status_code=400,
             detail="This defence session is not active"
         )
-        # Prevent duplicate answer submissions
-    normalized_question = submission.question.strip().casefold()
-    normalized_answer = submission.answer.strip().casefold()
 
+    question = submission.question.strip()
+    answer = submission.answer.strip()
+
+    if not answer:
+        raise HTTPException(
+            status_code=400,
+            detail="Please enter an answer."
+        )
+
+    normalized_question = question.casefold()
+    normalized_answer = answer.casefold()
+
+    # Return the existing answer instead of raising 409.
     for existing_answer in session["answers"]:
+
         if (
             existing_answer["question"].strip().casefold()
             == normalized_question
             and existing_answer["student_answer"].strip().casefold()
             == normalized_answer
         ):
-            raise HTTPException(
-                status_code=409,
-                detail="This answer has already been submitted for this question."
-            )
+            return {
+                "message": "Existing answer found. Continuing evaluation.",
+                "answer": existing_answer
+            }
 
-    answer_id = len(session["answers"]) + 1
+    answer_id = max(
+        (a["answer_id"] for a in session["answers"]),
+        default=0
+    ) + 1
 
     answer_data = {
         "answer_id": answer_id,
-        "question": submission.question,
-        "student_answer": submission.answer,
+        "question": question,
+        "student_answer": answer,
         "evaluation_status": "pending"
     }
 
@@ -241,7 +261,6 @@ def submit_answer(session_id: int, submission: AnswerSubmit):
     }
 
 
-# End defence session
 @app.patch("/sessions/{session_id}/end")
 def end_session(session_id: int):
 
@@ -259,23 +278,18 @@ def end_session(session_id: int):
         "session_id": session_id,
         "total_answers": len(sessions[session_id]["answers"])
     }
-# DEFENCE EVALUATION MODEL
-
-class EvaluationCreate(BaseModel):
-    technical_correctness: int = Field(ge=0, le=100)
-    conceptual_understanding: int = Field(ge=0, le=100)
-    explanation_quality: int = Field(ge=0, le=100)
-    strengths: list[str]
-    weaknesses: list[str]
-    suggestions: list[str]
 
 
-# SAVE DEFENCE EVALUATION
+# MANUAL DEFENCE EVALUATION
+
 @app.post("/sessions/{session_id}/evaluation")
 def save_evaluation(session_id: int, evaluation: EvaluationCreate):
 
     if session_id not in sessions:
-        raise HTTPException(status_code=404, detail="Session not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Session not found"
+        )
 
     if sessions[session_id]["status"] != "completed":
         raise HTTPException(
@@ -299,6 +313,7 @@ def save_evaluation(session_id: int, evaluation: EvaluationCreate):
             else "Needs Improvement"
         )
     }
+
     save_data("evaluations", evaluations)
 
     return {
@@ -307,7 +322,6 @@ def save_evaluation(session_id: int, evaluation: EvaluationCreate):
     }
 
 
-# GET READINESS REPORT
 @app.get("/sessions/{session_id}/report")
 def get_report(session_id: int):
 
@@ -321,7 +335,9 @@ def get_report(session_id: int):
         "session_id": session_id,
         "readiness_report": evaluations[session_id]
     }
-# PDF DOCUMENT UPLOAD AND TEXT EXTRACTION
+
+
+# PDF DOCUMENT UPLOAD
 
 @app.post("/projects/{project_id}/upload-pdf")
 async def upload_project_pdf(
@@ -329,24 +345,20 @@ async def upload_project_pdf(
     file: UploadFile = File(...)
 ):
 
-    # Check project exists
     if project_id not in projects:
         raise HTTPException(
             status_code=404,
             detail="Project not found"
         )
 
-    # Check PDF extension
-    if not file.filename.lower().endswith(".pdf"):
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(
             status_code=400,
             detail="Only PDF files are allowed"
         )
 
-    # Read uploaded file
     pdf_bytes = await file.read()
 
-    # Check file size (10 MB maximum)
     if len(pdf_bytes) > 10 * 1024 * 1024:
         raise HTTPException(
             status_code=413,
@@ -360,7 +372,6 @@ async def upload_project_pdf(
         )
 
     try:
-        # Open PDF
         document = fitz.open(
             stream=pdf_bytes,
             filetype="pdf"
@@ -368,9 +379,7 @@ async def upload_project_pdf(
 
         extracted_pages = []
 
-        # Extract text page by page
         for page_number, page in enumerate(document, start=1):
-
             page_text = page.get_text("text")
 
             extracted_pages.append({
@@ -391,13 +400,13 @@ async def upload_project_pdf(
                 detail="No readable text found in PDF"
             )
 
-        # Save extracted document information
         projects[project_id]["document"] = {
             "filename": file.filename,
             "page_count": page_count,
             "extracted_text": full_text,
             "pages": extracted_pages
         }
+
         save_data("projects", projects)
 
         return {
@@ -416,10 +425,10 @@ async def upload_project_pdf(
             status_code=400,
             detail="Invalid or corrupted PDF file"
         )
-        # GET UPLOADED PROJECT DOCUMENT
+
 
 @app.get("/projects/{project_id}/document")
-async def get_project_document(project_id: int):
+def get_project_document(project_id: int):
 
     if project_id not in projects:
         raise HTTPException(
@@ -442,7 +451,9 @@ async def get_project_document(project_id: int):
         "extracted_text": document["extracted_text"],
         "pages": document["pages"]
     }
-# DOWNLOAD PDF DEFENCE REPORT
+
+
+# MANUAL DEFENCE REPORT PDF
 
 @app.get("/sessions/{session_id}/report/pdf")
 def download_report_pdf(session_id: int):
@@ -501,13 +512,13 @@ def download_report_pdf(session_id: int):
         pdf.setFont("Helvetica", 11)
 
         for item in evaluation.get(section, []):
-            pdf.drawString(60, y, f"- {item}")
-            y -= 20
-
             if y < 60:
                 pdf.showPage()
                 y = height - 50
                 pdf.setFont("Helvetica", 11)
+
+            pdf.drawString(60, y, f"- {item}")
+            y -= 20
 
     pdf.save()
 
@@ -517,7 +528,8 @@ def download_report_pdf(session_id: int):
         filename=f"FYDPForge_Report_{session_id}.pdf"
     )
 
-# SESSION CONTEXT TRACKING
+
+# SESSION CONTEXT
 
 @app.get("/sessions/{session_id}/context")
 def get_session_context(session_id: int):
@@ -567,7 +579,6 @@ def get_project_weaknesses(project_id: int):
             continue
 
         evaluated_sessions += 1
-
         evaluation = evaluations[session_id]
 
         all_weaknesses.extend(
@@ -586,11 +597,18 @@ def get_project_weaknesses(project_id: int):
         "weaknesses": all_weaknesses,
         "suggestions": all_suggestions
     }
+
+
+# PROJECT DASHBOARD
+
 @app.get("/projects/{project_id}/dashboard")
 def get_project_dashboard(project_id: int):
 
     if project_id not in projects:
-        raise HTTPException(status_code=404, detail="Project not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Project not found"
+        )
 
     project = projects[project_id]
 
@@ -626,17 +644,26 @@ def get_project_dashboard(project_id: int):
         "completed_sessions": len(completed_sessions),
         "evaluated_sessions": len(evaluated_sessions),
         "latest_evaluation": latest_evaluation,
-        "readiness": latest_evaluation.get("readiness", "Not Evaluated")
+        "readiness": latest_evaluation.get(
+            "readiness",
+            "Not Evaluated"
+        )
     }
+
+
 @app.get("/projects/{project_id}/sessions")
 def get_project_sessions(project_id: int):
 
     if project_id not in projects:
-        raise HTTPException(status_code=404, detail="Project not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Project not found"
+        )
 
     project_sessions = []
 
     for session_id, session in sessions.items():
+
         if session["project_id"] == project_id:
             project_sessions.append({
                 "session_id": session_id,
@@ -653,7 +680,9 @@ def get_project_sessions(project_id: int):
         "total_sessions": len(project_sessions),
         "sessions": project_sessions
     }
-# AI PROJECT ANALYSIS API
+
+
+# AI PROJECT ANALYSIS
 
 @app.post("/ai/analyze-project")
 def ai_analyze_project(request: AIProjectRequest):
@@ -683,7 +712,9 @@ def ai_analyze_project(request: AIProjectRequest):
             status_code=500,
             detail=f"AI analysis failed: {str(e)}"
         )
-    # AI VIVA QUESTION GENERATION API
+
+
+# AI VIVA QUESTION GENERATION
 
 @app.post("/ai/generate-questions")
 def ai_generate_questions(request: AIQuestionRequest):
@@ -716,7 +747,9 @@ def ai_generate_questions(request: AIQuestionRequest):
             status_code=500,
             detail=f"Question generation failed: {str(e)}"
         )
-    # AI MODEL ANSWERS API
+
+
+# AI MODEL ANSWERS
 
 @app.post("/ai/generate-model-answers")
 def ai_generate_model_answers(request: AIModelAnswerRequest):
@@ -755,7 +788,9 @@ def ai_generate_model_answers(request: AIModelAnswerRequest):
             status_code=500,
             detail=f"Model answer generation failed: {str(e)}"
         )
-    # AI ANSWER EVALUATION API
+
+
+# AI ANSWER EVALUATION
 
 @app.post("/ai/evaluate-answer")
 def ai_evaluate_answer(request: AIEvaluationRequest):
@@ -787,7 +822,9 @@ def ai_evaluate_answer(request: AIEvaluationRequest):
             status_code=500,
             detail=f"AI answer evaluation failed: {str(e)}"
         )
-    # SESSION-BASED AI ANSWER EVALUATION
+
+
+# SESSION-BASED AI ANSWER EVALUATION
 
 @app.post("/sessions/{session_id}/answers/{answer_id}/ai-evaluate")
 def evaluate_session_answer(
@@ -797,17 +834,26 @@ def evaluate_session_answer(
 ):
 
     if session_id not in sessions:
-        raise HTTPException(status_code=404, detail="Session not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Session not found"
+        )
 
     session = sessions[session_id]
 
     answer = next(
-        (a for a in session["answers"] if a["answer_id"] == answer_id),
+        (
+            a for a in session["answers"]
+            if a["answer_id"] == answer_id
+        ),
         None
     )
 
     if answer is None:
-        raise HTTPException(status_code=404, detail="Answer not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Answer not found"
+        )
 
     project_data = projects[session["project_id"]]
 
@@ -836,7 +882,9 @@ def evaluate_session_answer(
             status_code=500,
             detail=f"Session evaluation failed: {str(e)}"
         )
-    # AI READINESS REPORT
+
+
+# AI READINESS REPORT
 
 @app.get("/sessions/{session_id}/ai-readiness-report")
 def get_ai_readiness_report(session_id: int):
@@ -861,12 +909,12 @@ def get_ai_readiness_report(session_id: int):
         )
 
     total_marks = sum(
-        answer["ai_evaluation"]["total_marks"]
+        answer["ai_evaluation"].get("total_marks", 0)
         for answer in evaluated_answers
     )
 
     obtained_marks = sum(
-        answer["ai_evaluation"]["obtained_marks"]
+        answer["ai_evaluation"].get("obtained_marks", 0)
         for answer in evaluated_answers
     )
 
@@ -903,7 +951,9 @@ def get_ai_readiness_report(session_id: int):
         "weaknesses": all_missing_points,
         "improvement_suggestions": all_suggestions
     }
-# DOWNLOAD AI READINESS REPORT AS PDF
+
+
+# DOWNLOAD AI READINESS REPORT PDF
 
 @app.get("/sessions/{session_id}/ai-readiness-report/pdf")
 def download_ai_readiness_pdf(session_id: int):
@@ -955,28 +1005,29 @@ def download_ai_readiness_pdf(session_id: int):
 
         pdf.setFont(font, size)
 
-        lines = pdf.beginText(50, y)
-        lines.setLeading(16)
-
-        from reportlab.lib.utils import simpleSplit
-
-        wrapped = simpleSplit(str(text), font, size, width - 100)
+        wrapped = simpleSplit(
+            str(text),
+            font,
+            size,
+            width - 100
+        )
 
         for line in wrapped:
+
             if y < 60:
-                pdf.drawText(lines)
                 pdf.showPage()
                 y = height - 50
-                lines = pdf.beginText(50, y)
-                lines.setLeading(16)
-                pdf.setFont(font, size)
 
-            lines.textLine(line)
+            pdf.setFont(font, size)
+            pdf.drawString(50, y, line)
             y -= 16
 
-        pdf.drawText(lines)
+    write_line(
+        "FYDPForge AI Readiness Report",
+        "Helvetica-Bold",
+        18
+    )
 
-    write_line("FYDPForge AI Readiness Report", "Helvetica-Bold", 18)
     y -= 20
 
     write_line(f"Project: {session['project_title']}")
@@ -984,23 +1035,43 @@ def download_ai_readiness_pdf(session_id: int):
     write_line(f"Evaluated Answers: {len(evaluated_answers)}")
     write_line(f"Obtained Marks: {obtained_marks}/{total_marks}")
     write_line(f"Overall Percentage: {percentage}%")
+
     write_line(
         f"Readiness: {'Ready' if percentage >= 75 else 'Needs Improvement'}",
-        "Helvetica-Bold", 12
+        "Helvetica-Bold",
+        12
     )
 
     y -= 20
-    write_line("ANSWER EVALUATIONS", "Helvetica-Bold", 14)
+
+    write_line(
+        "ANSWER EVALUATIONS",
+        "Helvetica-Bold",
+        14
+    )
 
     for index, answer in enumerate(evaluated_answers, start=1):
 
         evaluation = answer["ai_evaluation"]
 
         y -= 15
-        write_line(f"Question {index}: {answer['question']}", "Helvetica-Bold")
+
+        write_line(
+            f"Question {index}: {answer['question']}",
+            "Helvetica-Bold"
+        )
+
+        write_line(
+            f"Student Answer: {answer['student_answer']}"
+        )
+
         write_line(
             f"Marks: {evaluation.get('obtained_marks', 0)}/"
             f"{evaluation.get('total_marks', 0)}"
+        )
+
+        write_line(
+            f"Feedback: {evaluation.get('feedback', '')}"
         )
 
         for point in evaluation.get("missing_points", []):
@@ -1008,6 +1079,10 @@ def download_ai_readiness_pdf(session_id: int):
 
         for suggestion in evaluation.get("improvement_suggestions", []):
             write_line(f"Suggestion: {suggestion}")
+
+        write_line(
+            f"Improved Answer: {evaluation.get('improved_answer', '')}"
+        )
 
     pdf.save()
 

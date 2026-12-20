@@ -1,60 +1,64 @@
+
 import json
+import secrets
 from ai_module.gemini_service import client
 
 
-def generate_questions(project_data, total_questions=12):
+def generate_questions(project_data, total_questions=10):
+
+    variation_code = secrets.token_hex(4)
 
     prompt = f"""
-    You are an experienced university FYP examiner.
+You are an experienced university FYP defence examiner.
 
-    Generate viva defence questions based on the
-    following student project information.
+Generate a realistic mock viva examination for this project.
 
-    PROJECT INFORMATION:
+PROJECT INFORMATION:
+{json.dumps(project_data, indent=2)}
 
-    {json.dumps(project_data, indent=2)}
+EXAMINATION SETTINGS:
+Total questions: {total_questions}
+Variation code: {variation_code}
 
-    REQUIREMENTS:
+DIFFICULTY DISTRIBUTION:
 
-    Generate exactly {total_questions} questions.
+- Basic: approximately 30 percent
+- Intermediate: approximately 40 percent
+- Advanced: approximately 30 percent
 
-    Divide the questions into three difficulty levels:
+QUESTION REQUIREMENTS:
 
-    1. Basic
-       Questions about project introduction,
-       objectives, features and basic concepts.
+1. Questions must be specific to the actual project.
+2. Test the student's real technical understanding.
+3. Cover project objectives, problem, solution,
+   technologies, architecture, database and implementation.
+4. Include technical decisions and their justification.
+5. Include limitations, testing and possible improvements.
+6. Ask questions like a real university examiner.
+7. Avoid generic questions whenever project details
+   allow a more specific question.
+8. Do not invent project features.
+9. Do not repeat questions.
+10. Use clear and professional English.
+11. Generate a varied question set for each new examination.
+12. Keep the examiner strict but fair.
 
-    2. Intermediate
-       Questions about technologies, architecture,
-       database, algorithms and implementation.
+Return exactly {total_questions} questions.
 
-    3. Advanced
-       Questions about technical decisions,
-       limitations, alternatives and problem-solving.
+Return valid JSON only in this format:
 
-    IMPORTANT INSTRUCTIONS:
-
-    - Questions must be specific to the given project.
-    - Avoid repeating questions.
-    - Use simple and clear English.
-    - Do not invent project features.
-    - Test actual technical understanding.
-    - Return valid JSON only.
-
-    OUTPUT FORMAT:
-
-    {{
-        "project_title": "",
-        "total_questions": {total_questions},
-        "questions": [
-            {{
-                "question_id": 1,
-                "difficulty": "Basic",
-                "question": ""
-            }}
-        ]
-    }}
-    """
+{{
+    "project_title": "",
+    "total_questions": {total_questions},
+    "questions": [
+        {{
+            "question_id": 1,
+            "difficulty": "Basic",
+            "question": ""
+        }}
+    ]
+}}
+"""
 
     response = client.models.generate_content(
         model="gemini-3.5-flash-lite",
